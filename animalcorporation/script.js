@@ -1,6 +1,82 @@
 const menuButton = document.querySelector(".menu-toggle");
 const navigation = document.querySelector(".main-nav");
 
+const noticeDialog = document.querySelector("#notice-dialog");
+const noticeTrack = noticeDialog.querySelector(".notice-track");
+const noticeSlides = [...noticeDialog.querySelectorAll(".notice-slide")];
+const noticeDots = [...noticeDialog.querySelectorAll(".notice-dot")];
+const noticePrevious = noticeDialog.querySelector(".notice-prev");
+const noticeNext = noticeDialog.querySelector(".notice-next");
+const noticeCount = noticeDialog.querySelector(".notice-count b");
+const noticeClose = noticeDialog.querySelector(".notice-close");
+const noticeToday = noticeDialog.querySelector(".notice-today");
+const noticeDismissKey = "animalunion-notice-dismissed";
+let noticeIndex = 0;
+let touchStartX = 0;
+
+const setNoticeSlide = (index) => {
+    noticeIndex = Math.max(0, Math.min(index, noticeSlides.length - 1));
+    noticeTrack.style.transform = `translateX(-${noticeIndex * 100}%)`;
+    noticeCount.textContent = String(noticeIndex + 1).padStart(2, "0");
+    noticePrevious.disabled = noticeIndex === 0;
+    noticeNext.disabled = noticeIndex === noticeSlides.length - 1;
+
+    noticeSlides.forEach((slide, slideIndex) => {
+        const isActive = slideIndex === noticeIndex;
+        slide.classList.toggle("notice-slide-active", isActive);
+        slide.setAttribute("aria-hidden", String(!isActive));
+    });
+
+    noticeDots.forEach((dot, dotIndex) => {
+        const isActive = dotIndex === noticeIndex;
+        dot.classList.toggle("is-active", isActive);
+        dot.toggleAttribute("aria-current", isActive);
+    });
+};
+
+const dismissNotice = (forToday = false) => {
+    if (forToday) {
+        const tomorrow = new Date();
+        tomorrow.setHours(24, 0, 0, 0);
+        localStorage.setItem(noticeDismissKey, String(tomorrow.getTime()));
+    }
+
+    noticeDialog.close();
+};
+
+const shouldShowNotice = () => {
+    const dismissedUntil = Number(localStorage.getItem(noticeDismissKey));
+    return !dismissedUntil || Date.now() >= dismissedUntil;
+};
+
+noticePrevious.addEventListener("click", () => setNoticeSlide(noticeIndex - 1));
+noticeNext.addEventListener("click", () => setNoticeSlide(noticeIndex + 1));
+noticeDots.forEach((dot) => {
+    dot.addEventListener("click", () => setNoticeSlide(Number(dot.dataset.index)));
+});
+noticeClose.addEventListener("click", () => dismissNotice());
+noticeToday.addEventListener("click", () => dismissNotice(true));
+noticeDialog.addEventListener("click", (event) => {
+    if (event.target === noticeDialog) {
+        dismissNotice();
+    }
+});
+noticeDialog.addEventListener("touchstart", (event) => {
+    touchStartX = event.changedTouches[0].clientX;
+}, { passive: true });
+noticeDialog.addEventListener("touchend", (event) => {
+    const distance = event.changedTouches[0].clientX - touchStartX;
+    if (Math.abs(distance) < 50) {
+        return;
+    }
+
+    setNoticeSlide(noticeIndex + (distance < 0 ? 1 : -1));
+}, { passive: true });
+
+if (shouldShowNotice()) {
+    noticeDialog.showModal();
+}
+
 menuButton.addEventListener("click", () => {
     const isOpen = menuButton.getAttribute("aria-expanded") === "true";
 
